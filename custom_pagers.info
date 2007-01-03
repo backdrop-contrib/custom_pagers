@@ -1,4 +1,4 @@
 ; $Id$
 name = Custom Pagers
-description = Allows administrators to define custom pagers a per-node-type basis.
-dependencies = views
+description = Allows administrators to define custom pagers for navigation in lists of nodes.
+dependencies = views token

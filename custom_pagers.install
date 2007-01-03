@@ -10,6 +10,7 @@ function custom_pagers_install() {
     case 'mysqli':
       db_query("CREATE TABLE {custom_pager} (
         pid int unsigned NOT NULL auto_increment,
+        title varchar(255) NOT NULL default '',
         view varchar(255) NOT NULL default '',
         args varchar(255) NOT NULL default '',
         position varchar(16) NOT NULL default 'bottom',
@@ -20,6 +21,7 @@ function custom_pagers_install() {
     case 'pgsql':
       db_query("CREATE TABLE {custom_pager} (
         pid serial CHECK (pid >= 0),
+        title varchar(255) NOT NULL default '',
         view varchar(255) NOT NULL default '',
         args varchar(255) NOT NULL default '',
         position varchar(16) NOT NULL default 'bottom',
