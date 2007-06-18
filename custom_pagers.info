@@ -2,4 +2,3 @@
 name = Custom Pagers
 description = Allows administrators to define custom pagers for navigation in lists of nodes.
 dependencies = views
-version = 1.2
