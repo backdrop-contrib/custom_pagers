@@ -98,7 +98,12 @@ function custom_pagers_block($op = 'list', $delta = 0) {
     if ($pager = $pagers[$delta]) {
       if ($pager->position == 'block' && strpos($pager->node_type, $node->type) !== FALSE) {
         $nav_array = custom_pager_build_nav($pager, $node);
-        $block['subject'] = $pager->title;
+        if (module_exists('token')) {
+          $block['subject'] = token_replace($pager->title, 'node', $node);
+        }
+        else {
+          $block['subject'] = $pager->title;
+        }
         $block['content'] = theme('custom_pager', $nav_array, $node, $pager);
         return $block;
       }
