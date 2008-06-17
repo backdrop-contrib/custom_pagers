@@ -244,8 +244,10 @@ function custom_pager_build_nav($pager, $node) {
       $view->is_cacheable = FALSE;
       $view->execute();
 
-      foreach($view->result as $result) {
-        $list[] = $result->nid;
+      if (isset($view->result)) {
+        foreach($view->result as $result) {
+          $list[] = $result->nid;
+        }
       }
     }
 
