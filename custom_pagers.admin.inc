@@ -183,13 +183,6 @@ function custom_pagers_form(&$form_state, $pid = NULL) {
     '#default_value' => $pid ? $pager->reverse_list : NULL
   );
 
-  $form['node_list']['cache_list'] = array(
-    '#type' => 'checkbox',
-    '#title' => t('Cache the list of nodes'),
-    '#return_value' => 1,
-    '#default_value' => $pid ? $pager->cache_list : NULL
-  );
-
   $form['buttons']['submit'] = array(
     '#type' => 'submit',
     '#value' => t('Submit'),
