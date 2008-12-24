@@ -205,6 +205,12 @@ function custom_pager_build_nav($pager, $node) {
       // Get arguments for the view.
       if (isset($pager->args)) {
         $args = explode("\n", $pager->args);
+
+        // Trim extra white space from arguments
+        foreach ($args as $key => $value) {
+          $args[$key] = trim($value);
+        }
+
         if (module_exists('token')) {
           $args = token_replace($args, 'node', $node);
         }
