@@ -2,6 +2,11 @@
 // $Id$
 
 /**
+ * @file
+ * Custom pagers install file.
+ */
+
+/**
  * Implementation of hook_install().
  */
 function custom_pagers_install() {

@@ -2,7 +2,8 @@
 // $Id$
 
 /**
- * @file custom-pager.tpl.php
+ * @file
+ * custom-pager.tpl.php
  *
  * Theme implementation to display a custom pager.
  *
