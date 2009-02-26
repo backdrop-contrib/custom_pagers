@@ -269,6 +269,10 @@ function custom_pagers_get_list_from_view($pager, $node) {
     // Make sure the query is not cached
     $view->is_cacheable = FALSE;
 
+    // Remove the number-of-items-per-page restriction, as it will mess up
+    // our counts.
+    $view->pager['items_per_page'] = 0;
+
     // Get the results.
     $result = $view->execute_display($display, $args);
   }
