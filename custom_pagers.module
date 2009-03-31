@@ -257,7 +257,7 @@ function custom_pagers_get_list_from_view($pager, $node) {
 
     // Get arguments for the view.
     if (!empty($pager->args)) {
-      $view_args = array_map('trim', explode("\n", $pager->args));
+      $args = array_map('trim', explode("\n", $pager->args));
       if (module_exists('token')) {
         $args = token_replace($args, 'node', $node);
       }
