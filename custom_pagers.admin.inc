@@ -16,8 +16,8 @@ function custom_pagers_page() {
   foreach ($pagers as $pager) {
     $row = array();
     $row[] = $pager->title;
-    $row[] = !empty($pager->list_php) ? t('PHP snippet') : $pager->view . ' ' . t('view');
-    $row[] = !empty($pager->visibility_php) ? t('PHP snippet') : $pager->node_type . ' ' .t('nodes');
+    $row[] = !empty($pager->list_php) ? t('PHP snippet') : t('%view_name view', array('%view_name' => $pager->view));
+    $row[] = !empty($pager->visibility_php) ? t('PHP snippet') : t('%node_type nodes', array('%node_type' => $pager->node_type));
     $row[] =  l(t('edit'), 'admin/build/custom_pagers/edit/' . $pager->pid);
     $rows[] = $row;
   }
