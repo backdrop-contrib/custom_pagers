@@ -67,8 +67,8 @@ function custom_pagers_nodeapi(&$node, $op, $teaser, $page) {
       // We want to make sure we don't try to output when print.module is active.
       // It's a bit of special casing but it doesn't do much harm.
       if ($teaser == FALSE && empty($node->printing)) {
-        $pagers = _custom_pagers_load_all_pagers();
-        foreach ($pagers as $pager) {
+        $node->custom_pagers = _custom_pagers_load_all_pagers();
+        foreach ($node->custom_pagers as $pager) {
           if ($pager->position != 'block' && _custom_pagers_visibility($pager, $node)) {
             $nav_array = custom_pager_build_nav($pager, $node);
             if ($nav_array['current_index'] != -1) {
@@ -266,9 +266,6 @@ function custom_pagers_get_list_from_view($pager, $node) {
       $args = array();
     }
 
-    // Make sure the query is not cached
-    $view->is_cacheable = FALSE;
-
     // Remove the number-of-items-per-page restriction, as it will mess up
     // our counts.
     $view->pager['items_per_page'] = 0;
@@ -282,7 +279,7 @@ function custom_pagers_get_list_from_view($pager, $node) {
   return $result;
 }
 
-function custom_pagers_preprocess_custom_pager(&$vars) {
+function template_preprocess_custom_pager(&$vars) {
   drupal_add_css(drupal_get_path('module', 'custom_pagers') .'/custom_pagers.css');
   $node = $vars['node'];
   $pager = $vars['pager'];
@@ -292,11 +289,11 @@ function custom_pagers_preprocess_custom_pager(&$vars) {
   $vars['key'] = t('@count of @count_total', array('@count' => ($nav['current_index'] + 1), '@count_total' => count($nav['full_list'])));
   $vars['next'] =  !empty($nav['next']) ? l(t('next') . ' ›', 'node/'. $nav['next']) : '';
 
-  $vars['suggestions'][] = "custom-pager-{$vars['position']}";
-  $vars['suggestions'][] = "custom-pager-$node->type";
-  $vars['suggestions'][] = "custom-pager-$node->type-{$vars['position']}";
-  $vars['suggestions'][] = "custom-pager-$pager->pid";
-  $vars['suggestions'][] = "custom-pager-$pager->pid-{$vars['position']}";
+  $vars['template_files'][] = "custom-pager-{$vars['position']}";
+  $vars['template_files'][] = "custom-pager-$node->type";
+  $vars['template_files'][] = "custom-pager-$node->type-{$vars['position']}";
+  $vars['template_files'][] = "custom-pager-$pager->pid";
+  $vars['template_files'][] = "custom-pager-$pager->pid-{$vars['position']}";
 }
 
 /**
