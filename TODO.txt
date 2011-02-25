@@ -1,4 +1,3 @@
-$Id$
 
 * CTools import/export support
 * Allow pagers to be rearranged on the CCK field management page
