@@ -41,10 +41,8 @@ function custom_pagers_page() {
 }
 
 
-// Displays an edit form for a custom pager record.
 /**
- * @todo Please document this function.
- * @see http://drupal.org/node/1354
+ * Displays an edit form for a custom pager record.
  */
 function custom_pagers_form($form, &$form_state, $pid = NULL) {
   if (isset($pid) && $pager = _custom_pagers_load_pager($pid)) {
