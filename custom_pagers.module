@@ -44,8 +44,7 @@ function custom_pagers_menu() {
 }
 
 /**
- * @todo Please document this function.
- * @see http://drupal.org/node/1354
+ * Implements hook_permission()
  */
 function custom_pagers_permission() {
   return array(
@@ -61,8 +60,7 @@ function custom_pagers_permission() {
 }
 
 /**
- * @todo Please document this function.
- * @see http://drupal.org/node/1354
+ * Implements hook_theme()
  */
 function custom_pagers_theme() {
   return array(
@@ -118,6 +116,7 @@ function custom_pagers_node_view($node, $view_mode = 'full') {
  * Implements hook_block_info().
  */
 function custom_pagers_block_info() {
+  $blocks = array();
   $pagers = _custom_pagers_load_all_pagers();
   foreach ($pagers as $pager) {
     if ($pager->position == 'block') {
@@ -132,7 +131,7 @@ function custom_pagers_block_info() {
  *
  * Generates a block with a pager for the current node.
  */
-function custom_pagers_block_view($delta) {
+function custom_pagers_block_view($block_name = '') {
   if (arg(0) == 'node' && $node = menu_get_object()) {
     $pagers = _custom_pagers_load_all_pagers();
     if ($pager = $pagers[$delta]) {
