@@ -155,7 +155,7 @@ function custom_pagers_block_view($block_name = '') {
 function _custom_pagers_load_pager($pid) {
   $sql = 'SELECT * FROM {custom_pager} WHERE pid = %d';
   $result = db_query('SELECT * FROM {custom_pager} WHERE pid = :pid', array(':pid' => $pid));
-  $pager = $result[0];
+  $pager = $result->fetchObject();
   return $pager;
 }
 
