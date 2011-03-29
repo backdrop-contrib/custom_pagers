@@ -24,10 +24,11 @@ function custom_pagers_views_plugins() {
         'title' => 'Simple', // TODO: better name ? (currently not displayed anyway)
         'help' => 'Destination-agnostic display, designed for returning only a base table primary key.',
         'handler' => 'custom_pagers_plugin_display_simple',
+        'base' => array('node'),
         'no ui' => TRUE, // Programmatic use only.
         'uses hook menu' => FALSE,
         'use ajax' => FALSE,
-        'use pager' => FALSE,
+        'use pager' => 'none',
         'accept attachments' => FALSE,
       ),
     ),
@@ -41,7 +42,7 @@ function custom_pagers_views_plugins() {
         'handler' => 'custom_pagers_plugin_style_php_array',
         'no ui' => TRUE, // Programmatic use only.
         'uses row plugin' => FALSE,
-        'uses fields' => FALSE,
+        'uses fields' => TRUE,
         'type' => 'custom_pagers_simple',
         'even empty' => TRUE,
       ),

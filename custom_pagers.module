@@ -184,12 +184,7 @@ function _custom_pagers_save_pager($pager = NULL) {
 }
 
 function _custom_pagers_delete_pager($pid) {
-  $sql = 'DELETE FROM {custom_pager} WHERE pid = %d';
-  // TODO Please review the conversion of this statement to the D7 database API syntax.
-  /* db_query($sql, $pid) */
-  db_delete('custom_pager')
-  ->condition('pid', $pid)
-  ->execute();
+  db_delete('custom_pager')->condition('pid', $pid)->execute();
 }
 
 function _custom_pagers_visibility($pager, $node) {
@@ -238,6 +233,7 @@ function custom_pager_build_nav($pager, $node) {
 
 // Helper functions to pull proper entries from a list of nids.
 function pager_entries_by_val($value, $list) {
+  
   $list = array_values($list);
   foreach ($list as $k => $v) {
     if ($v == $value) {
@@ -259,7 +255,7 @@ function pager_entries_by_key($key, $list, $increment = 1) {
     'last' => $list[count($list) - 1],
     'full_list' => $list,
   );
-
+  
   foreach ($nav as $k => $v) {
     if ($nav[$k] == $list[$key]) {
       $nav[$k] = NULL;
@@ -299,6 +295,7 @@ function custom_pagers_get_list_from_view($pager, $node) {
 
     // Get the results.
     $result = $view->execute_display($display, $args);
+
   }
   else {
     $result = FALSE;
