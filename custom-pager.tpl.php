@@ -1,5 +1,4 @@
 <?php
-
 /**
  * @file
  * custom-pager.tpl.php
