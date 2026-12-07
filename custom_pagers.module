@@ -1,8 +1,21 @@
 <?php
 /**
  * @file
- * Allows administrators to define context-sensitive previous/next pagers for any node type.
+ * Allows administrators to define context-sensitive previous/next pagers for
+ * any node type.
  */
+
+module_load_include('inc', 'custom_pagers', 'views/custom_pagers.views');
+
+/**
+ * Implements hook_autoload_info().
+ */
+function custom_pagers_autoload_info() {
+  return array(
+    'custom_pagers_plugin_display_simple' => 'views/custom_pagers_plugin_display_simple.inc',
+    'custom_pagers_plugin_style_php_array' => 'views/custom_pagers_plugin_style_php_array.inc',
+  );
+}
 
 /**
  * Implements hook_menu().
@@ -23,7 +36,7 @@ function custom_pagers_menu() {
     'path' => 'admin/structure/custom_pagers/add',
     'title' => 'Add custom pager',
     'type' => MENU_CALLBACK,
-    'page callback' => 'drupal_get_form',
+    'page callback' => 'backdrop_get_form',
     'page arguments' => array('custom_pagers_form'),
     'access arguments' => array('administer custom pagers'),
     'file' => 'custom_pagers.admin.inc',
@@ -32,7 +45,7 @@ function custom_pagers_menu() {
   $items['admin/structure/custom_pagers/edit'] = array(
     'title' => 'Edit custom pager',
     'type' => MENU_CALLBACK,
-    'page callback' => 'drupal_get_form',
+    'page callback' => 'backdrop_get_form',
     'page arguments' => array('custom_pagers_form', 4),
     'access arguments' => array('administer custom pagers'),
     'file' => 'custom_pagers.admin.inc',
@@ -42,23 +55,19 @@ function custom_pagers_menu() {
 }
 
 /**
- * Implements hook_permission()
+ * Implements hook_permission().
  */
 function custom_pagers_permission() {
   return array(
     'administer custom pagers' => array(
       'title' => t('administer custom pagers'),
-      'description' => t('TODO Add a description for \'administer custom pagers\''),
-    ),
-    'use php in custom pagers' => array(
-      'title' => t('use php in custom pagers'),
-      'description' => t('TODO Add a description for \'use php in custom pagers\''),
+      'description' => t('Allows users to administer custom pagers.'),
     ),
   );
 }
 
 /**
- * Implements hook_theme()
+ * Implements hook_theme().
  */
 function custom_pagers_theme() {
   return array(
@@ -70,6 +79,11 @@ function custom_pagers_theme() {
         'position' => 'bottom',
       ),
       'template' => 'custom-pager',
+      'attached' => array(
+        'css' => array(
+          backdrop_get_path('module', 'custom_pagers') . '/css/custom_pagers.css',
+        ),
+      ),
     ),
   );
 }
@@ -94,7 +108,7 @@ function custom_pagers_node_view($node, $view_mode = 'full') {
                   'node' => $node,
                   'pager' => $pager,
                   'position' => 'top')
-                )
+                ),
               );
               break;
             case 'bottom':
@@ -104,7 +118,7 @@ function custom_pagers_node_view($node, $view_mode = 'full') {
                   'node' => $node,
                   'pager' => $pager,
                   'position' => 'bottom')
-                )
+                ),
               );
               break;
             case 'both':
@@ -114,7 +128,7 @@ function custom_pagers_node_view($node, $view_mode = 'full') {
                   'node' => $node,
                   'pager' => $pager,
                   'position' => 'top')
-                )
+                ),
               );
               $node->content['custom_pager_bottom'][$pager->pid] = array(
                 '#markup' => theme('custom_pager', array(
@@ -122,7 +136,7 @@ function custom_pagers_node_view($node, $view_mode = 'full') {
                   'node' => $node,
                   'pager' => $pager,
                   'position' => 'bottom')
-                )
+                ),
               );
               break;
           }
@@ -146,7 +160,8 @@ function custom_pagers_block_info() {
   $pagers = _custom_pagers_load_all_pagers();
   foreach ($pagers as $pager) {
     if ($pager->position == 'block') {
-      $blocks[$pager->pid]['info'] = $pager->title;
+      $blocks[$pager->pid]['info'] = $pager->title . ' ' . t('(custom pager)');
+      // $blocks[$pager->pid]['required contexts'] = array('node');
     }
   }
   return $blocks;
@@ -164,13 +179,13 @@ function custom_pagers_block_view($delta = '') {
       if ($pager->position == 'block' && _custom_pagers_visibility($pager, $node)) {
         $nav_array = custom_pager_build_nav($pager, $node);
         if ($nav_array['current_index'] != -1) {
-          if (module_exists('token')) {
-            $block['subject'] = token_replace($pager->title, array('node' => $node));
-          }
-          else {
-            $block['subject'] = $pager->title;
-          }
-          $block['content'] = theme('custom_pager', array('nav_array' => $nav_array, 'node' => $node, 'pager' => $pager, 'position' => 'block'));
+          $block['subject'] = token_replace($pager->title, array('node' => $node));
+          $block['content'] = theme('custom_pager', array(
+            'nav_array' => $nav_array,
+            'node' => $node,
+            'pager' => $pager,
+            'position' => 'block',
+          ));
           return $block;
         }
       }
@@ -178,86 +193,132 @@ function custom_pagers_block_view($delta = '') {
   }
 }
 
+/**
+ * Loads a single pager by its ID.
+ *
+ * @param int $pid
+ *   The pager ID.
+ *
+ * @return object|null
+ *   The pager object, or NULL if not found.
+ */
 function _custom_pagers_load_pager($pid) {
   $sql = 'SELECT * FROM {custom_pager} WHERE pid = %d';
   $result = db_query('SELECT * FROM {custom_pager} WHERE pid = :pid', array(':pid' => $pid));
+  if (!$result) {
+    return NULL;
+  }
   $pager = $result->fetchObject();
   return $pager;
 }
 
+/**
+ * Loads all pagers.
+ *
+ * @param bool $refresh
+ *   Whether to refresh the cache.
+ *
+ * @return array
+ *   An array of pager objects keyed by their ID, or an empty array if none are
+ *   found.
+ */
 function _custom_pagers_load_all_pagers($refresh = FALSE) {
   static $pagers;
   if ($refresh || !isset($pagers)) {
     $sql = 'SELECT * FROM {custom_pager}';
     $result = db_query($sql);
 
+    if (!$result) {
+      return array();
+    }
     $pagers = array();
     foreach ($result as $pager) {
+      $pager->node_type = explode(',', $pager->node_type);
       $pagers[$pager->pid] = $pager;
     }
   }
   return $pagers;
 }
 
+/**
+ * Saves a pager to the database.
+ *
+ * @param object $pager
+ *   The pager object to save. If it has a 'pid', it will be updated; otherwise,
+ *   a new record will be created.
+ */
 function _custom_pagers_save_pager($pager = NULL) {
   if (isset($pager->pid)) {
-    drupal_write_record('custom_pager', $pager, array('pid'));
+    backdrop_write_record('custom_pager', $pager, array('pid'));
   }
   else {
-    drupal_write_record('custom_pager', $pager);
+    backdrop_write_record('custom_pager', $pager);
   }
   cache_clear_all('custom_pagers_', 'cache', TRUE);
 }
 
+/**
+ * Deletes a pager from the database.
+ *
+ * @param int $pid
+ *   The pager ID to delete.
+ */
 function _custom_pagers_delete_pager($pid) {
   db_delete('custom_pager')->condition('pid', $pid)->execute();
+  cache_clear_all('custom_pagers_', 'cache', TRUE);
 }
 
+/**
+ * Determines the visibility of a pager for a given node.
+ *
+ * @param object $pager
+ *   The pager object.
+ * @param object $node
+ *   The node object.
+ *
+ * @return bool
+ *   TRUE if the pager should be visible for the node, FALSE otherwise.
+ */
 function _custom_pagers_visibility($pager, $node) {
   $visible = FALSE;
-  if (!empty($pager->visibility_php)) {
-    // Use PHP code to generate the list.
-    ob_start();
-    $result = eval(trim($pager->visibility_php));
-    $visible = ($result == TRUE);
-    ob_end_clean();
-  }
-  elseif (!empty($pager->node_type)) {
-    $visible = (strpos($pager->node_type, $node->type) !== FALSE);
+  if (!empty($pager->node_type)) {
+    $visible = in_array($node->type, $pager->node_type);
   }
   return $visible;
 }
 
+/**
+ * Builds the navigation array for a pager and node combination.
+ *
+ * @param object $pager
+ *   The pager object.
+ * @param object $node
+ *   The node object.
+ *
+ * @return array
+ *   An array containing the navigation information for the pager.
+ */
 function custom_pager_build_nav($pager, $node) {
   static $pager_cache;
   $list = array();
 
-  // Let's build it from scratch!
-  if (empty($list)) {
-    // If the pager uses PHP, execute the PHP and run with the list.
-    // Otherwise, use a view to get a list of node ids.
-    if (!empty($pager->list_php)) {
-      // Use PHP code to generate the list.
-      ob_start();
-      $result = eval(trim($pager->list_php));
-      if (is_array($result)) {
-        $list = $result;
-      }
-      ob_end_clean();
-    }
-    elseif ($results = custom_pagers_get_list_from_view($pager, $node)) {
-      $list = $results;
-    }
-
-    if ($pager->reverse_list) {
-      $list = array_reverse($list);
-    }
+  if ($results = custom_pagers_get_list_from_view($pager, $node)) {
+    $list = $results;
   }
 
-  return pager_entries_by_val($node->nid, $list);
+  if ($pager->reverse_list) {
+    $list = array_reverse($list);
+  }
+
+  if (!empty($list)) {
+    return pager_entries_by_val($node->nid, $list);
+  }
+  return [];
 }
 
-// Helper functions to pull proper entries from a list of nids.
+/**
+ *Helper functions to pull proper entries from a list of nids.
+ */
 function pager_entries_by_val($value, $list) {
 
   $list = array_values($list);
@@ -272,6 +333,19 @@ function pager_entries_by_val($value, $list) {
   return pager_entries_by_key($key, $list);
 }
 
+/**
+ * Builds the navigation array for a given key within a list.
+ *
+ * @param int $key
+ *   The current index within the list.
+ * @param array $list
+ *   The list of items.
+ * @param int $increment
+ *   The number of steps to move for 'prev' and 'next' navigation.
+ *
+ * @return array
+ *   An array containing the navigation information for the given key.
+ */
 function pager_entries_by_key($key, $list, $increment = 1) {
   $list = array_values($list);
   $nav = array(
@@ -281,7 +355,10 @@ function pager_entries_by_key($key, $list, $increment = 1) {
     'last' => $list[count($list) - 1],
     'full_list' => $list,
   );
-
+  if ($key == -1) {
+    $nav['current_index'] = $key;
+    return $nav;
+  }
   foreach ($nav as $k => $v) {
     if ($nav[$k] == $list[$key]) {
       $nav[$k] = NULL;
@@ -293,21 +370,33 @@ function pager_entries_by_key($key, $list, $increment = 1) {
 }
 
 /**
- * @todo Please document this function.
- * @see http://drupal.org/node/1354
+ * Retrieves a list of node IDs from a specified view for the given pager and
+ * node.
+ *
+ * @param object $pager
+ *   The pager object containing view information.
+ * @param object $node
+ *   The node object to provide context for the view arguments.
+ *
+ * @return array|false
+ *   An array of node IDs if successful, FALSE otherwise.
  */
 function custom_pagers_get_list_from_view($pager, $node) {
   if ($view = views_get_view($pager->view)) {
+    $filters = array();
+    if (!empty($pager->view_display) && !empty($view->display[$pager->view_display]->display_options['filters'])) {
+      $filters = $view->display[$pager->view_display]->display_options['filters'];
+    }
     $display = $view->add_display('custom_pagers_simple');
-
     $view->set_display($display);
+    $view->display_handler->set_option('filters', $filters);
     $view->display_handler->set_option('style_plugin', 'custom_pagers_php_array');
-    $view->display_handler->set_option('items_per_page', 0);
+    $view->_build('filter');
 
     // Get arguments for the view.
     if (!empty($pager->args)) {
       $args = explode("\n", $pager->args);
-      foreach($args as &$arg) {
+      foreach ($args as &$arg) {
         $arg = token_replace(trim($arg), array('node' => $node));
       }
     }
@@ -317,11 +406,10 @@ function custom_pagers_get_list_from_view($pager, $node) {
 
     // Remove the number-of-items-per-page restriction, as it will mess up
     // our counts.
-    $view->pager['items_per_page'] = 0;
+    $view->set_items_per_page(0);
 
     // Get the results.
     $result = $view->execute_display($display, $args);
-
   }
   else {
     $result = FALSE;
@@ -329,21 +417,32 @@ function custom_pagers_get_list_from_view($pager, $node) {
   return $result;
 }
 
+/**
+ * Prepares variables for the custom pager template.
+ *
+ * @param array $vars
+ *   An associative array containing:
+ *   - node: The node object.
+ *   - pager: The pager object.
+ *   - nav_array: The navigation array.
+ *   - position: The position of the pager (e.g., 'top' or 'bottom').
+ *
+ * @see template_preprocess()
+ * @see theme_custom_pager()
+ */
 function template_preprocess_custom_pager(&$vars) {
-  drupal_add_css(drupal_get_path('module', 'custom_pagers') . '/custom_pagers.css');
   $node = $vars['node'];
   $pager = $vars['pager'];
-  $nav = $vars['nav_array'];
+  $nav = $vars['nav_array'] ?? [];
 
   $vars['previous'] = !empty($nav['prev']) ? l('‹ ' . t('previous'), 'node/' . $nav['prev']) : '';
-  $vars['key'] = t('@count of @count_total', array('@count' => ($nav['current_index'] + 1), '@count_total' => count($nav['full_list'])));
-  $vars['next'] =  !empty($nav['next']) ? l(t('next') . ' ›', 'node/' . $nav['next']) : '';
-
-  $vars['theme_hook_suggestions'][] = "custom-pager-{$vars['position']}";
-  $vars['theme_hook_suggestions'][] = "custom-pager-$node->type";
-  $vars['theme_hook_suggestions'][] = "custom-pager-$node->type-{$vars['position']}";
-  $vars['theme_hook_suggestions'][] = "custom-pager-$pager->pid";
-  $vars['theme_hook_suggestions'][] = "custom-pager-$pager->pid-{$vars['position']}";
+  $vars['key'] = t('@count of @count_total', array('@count' => ($nav['current_index'] + 1), '@count_total' => count($nav['full_list'] ?? [])));
+  $vars['next'] = !empty($nav['next']) ? l(t('next') . ' ›', 'node/' . $nav['next']) : '';
+  $vars['theme_hook_suggestions'][] = 'custom_pager__' . $vars['position'];
+  $vars['theme_hook_suggestions'][] = 'custom_pager__' . $node->type;
+  $vars['theme_hook_suggestions'][] = 'custom_pager__' . $node->type . '__' . $vars['position'];
+  $vars['theme_hook_suggestions'][] = 'custom_pager__' . $pager->pid;
+  $vars['theme_hook_suggestions'][] = 'custom_pager__' . $pager->pid . '__' . $vars['position'];
 }
 
 /**
@@ -351,7 +450,7 @@ function template_preprocess_custom_pager(&$vars) {
  */
 function custom_pagers_views_api() {
   return array(
-    'api' => 2,
-    'path' => drupal_get_path('module', 'custom_pagers') . '/views',
+    'api' => 3,
+    'path' => backdrop_get_path('module', 'custom_pagers') . '/views',
   );
 }

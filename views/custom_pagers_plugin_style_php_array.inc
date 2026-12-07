@@ -1,11 +1,21 @@
 <?php
-
 /**
  * @file
  * Handler for 'custom_pagers_php_array' style.
  */
+
+/**
+ * Style plugin for rendering custom pagers as PHP arrays.
+ */
 class custom_pagers_plugin_style_php_array extends views_plugin_style {
-  function render() {
+
+  /**
+   * Renders the view results as a PHP array.
+   *
+   * @return array
+   *   The rendered results as an array.
+   */
+  public function render() {
     $results = array();
 
     // Group the rows according to the grouping field, if specified.
