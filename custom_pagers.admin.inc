@@ -13,20 +13,20 @@
 function custom_pagers_page() {
   $pagers = _custom_pagers_load_all_pagers(TRUE);
 
-  $header = array(t('Title'), t('Node list'), t('Visibility'), '');
+  $header = array(t('Title'), t('View to generate content list'), t('Visibility'), '');
 
   $rows = array();
   foreach ($pagers as $pager) {
     $row = array();
     $row[] = $pager->title;
     $row[] = t('%view_name view, %view_display display', array('%view_name' => $pager->view, '%view_display' => $pager->view_display));
-    $row[] = t('%node_type nodes', array('%node_type' => implode(',', $pager->node_type)));
+    $row[] = t('%node_type nodes', array('%node_type' => implode(', ', $pager->node_types)));
     $operations = array(
       '#type' => 'operations',
       '#links' => array(
         'edit' => array(
           'title' => t('Edit'),
-          'href' => 'admin/structure/custom_pagers/edit/' . $pager->pid,
+          'href' => 'admin/structure/custom_pagers/edit/' . $pager->machine_name,
         ),
       ),
     );
@@ -52,11 +52,11 @@ function custom_pagers_page() {
 /**
  * Displays an edit form for a custom pager record.
  */
-function custom_pagers_form($form, &$form_state, $pid = NULL) {
-  if (isset($pid) && $pager = _custom_pagers_load_pager($pid)) {
-    $form['pid'] = array(
+function custom_pagers_form($form, &$form_state, $machine_name = NULL) {
+  if (isset($machine_name) && $pager = _custom_pagers_load_pager($machine_name)) {
+    $form['machine_name'] = array(
       '#type' => 'hidden',
-      '#value' => $pid,
+      '#value' => $machine_name,
     );
   }
 
@@ -64,7 +64,19 @@ function custom_pagers_form($form, &$form_state, $pid = NULL) {
     '#type' => 'textfield',
     '#title' => t('Title'),
     '#required' => TRUE,
-    '#default_value' => $pid ? $pager->title : '',
+    '#default_value' => $pager->title ?? '',
+  );
+
+  $form['machine_name'] = array(
+    '#type' => 'machine_name',
+    '#default_value' => $machine_name ?? '',
+    '#maxlength' => 128,
+    '#machine_name' => array(
+      'source' => !empty($machine_name) ? array('machine_name') : array('title'),
+      'exists' => '_custom_pagers_load_pager',
+    ),
+    '#disabled' => !empty($machine_name),
+    '#description' => t('A unique machine-readable name for this pager. It must only contain lowercase letters, numbers, and underscores.'),
   );
 
   $form['position'] = array(
@@ -78,7 +90,7 @@ function custom_pagers_form($form, &$form_state, $pid = NULL) {
       'block' => t("In a block"),
     ),
     '#description' => t(''),
-    '#default_value' => $pid ? $pager->position : NULL,
+    '#default_value' => $pager->position ?? NULL,
   );
 
   $form['visibility'] = array(
@@ -88,14 +100,14 @@ function custom_pagers_form($form, &$form_state, $pid = NULL) {
     '#title' => t('Pager visibility'),
   );
 
-  $form['visibility']['node_type'] = array(
+  $form['visibility']['node_types'] = array(
     '#type' => 'select',
     '#title' => t('Content type(s)'),
     '#required' => TRUE,
     '#multiple' => TRUE,
     '#options' => node_type_get_names(),
     '#description' => t('Select the content type(s) this custom pager will apply to.'),
-    '#default_value' => $pid ? explode(',', $pager->node_type) : NULL,
+    '#default_value' => !empty($pager->node_types) ? explode(',', $pager->node_types) : NULL,
   );
 
   $form['node_list'] = array(
@@ -108,6 +120,7 @@ function custom_pagers_form($form, &$form_state, $pid = NULL) {
 
   $view_options = array();
   $view_displays = array();
+  $view_displays_all = array();
 
   $all_views = views_get_all_views();
   foreach ($all_views as $view) {
@@ -115,6 +128,7 @@ function custom_pagers_form($form, &$form_state, $pid = NULL) {
     if (!empty($view->display['default']->display_options['fields']) && $view->base_table == 'node') {
       $view_options[$view->name] = $view->name;
       $view_displays[$view->name] = array_combine(array_keys($view->display), array_keys($view->display));
+      $view_displays_all = array_merge($view_displays_all ?? array(), $view_displays[$view->name]);
     }
   }
 
@@ -124,15 +138,25 @@ function custom_pagers_form($form, &$form_state, $pid = NULL) {
     '#required' => TRUE,
     '#options' => $view_options,
     '#description' => t('The view used to populate the pager. The nodes will appear in the pager in the same order they are displayed in the view.'),
-    '#default_value' => $pid ? $pager->view : NULL,
+    '#default_value' => $pager->view ?? NULL,
+  );
+
+  // Update this list on the fly when the view selection changes.
+  $form['#attached']['js'][] = backdrop_get_path('module', 'custom_pagers') . '/js/custom_pagers.admin.js';
+  $form['node_list']['view_display_options'] = array(
+    '#type' => 'hidden',
+    '#attributes' => array(
+      'id' => 'edit-view-display-options',
+      'data-view-display-options' => json_encode($view_displays),
+    ),
   );
   $form['node_list']['view_display'] = array(
     '#type' => 'select',
     '#title' => t('View display'),
-    '#required' => TRUE,
-    '#options' => $pid ? $view_displays[$pager->view] : array(),
+    '#required' => FALSE,
+    '#options' => $view_displays_all,
     '#description' => t('The display of the selected view to use for the pager, from which the filters will be taken.'),
-    '#default_value' => $pid ? $pager->view_display : NULL,
+    '#default_value' => $pager->view_display ?? NULL,
   );
 
   $form['node_list']['args'] = array(
@@ -140,7 +164,7 @@ function custom_pagers_form($form, &$form_state, $pid = NULL) {
     '#title' => t('View arguments'),
     '#required' => FALSE,
     '#description' => t('A return-delimited list of arguments to pass into the selected view.'),
-    '#default_value' => $pid ? $pager->args : NULL,
+    '#default_value' => $pager->args ?? '',
   );
   $form['node_list']['arg_tokens'] = array(
     '#theme' => 'token_tree',
@@ -154,17 +178,18 @@ function custom_pagers_form($form, &$form_state, $pid = NULL) {
     '#title' => t('Reverse the list of nodes'),
     '#return_value' => 1,
     '#description' => t("The natural list view ordering for an archive is the opposite of the natural 'previous/next' order for a pager. As such, reversing the pager list is useful when using a single view for paging and other sorted lists (pages, blocks, etc)."),
-    '#default_value' => $pid ? $pager->reverse_list : NULL,
+    '#default_value' => $pager->reverse_list ?? 0,
   );
 
   $form['buttons']['submit'] = array(
     '#type' => 'submit',
     '#value' => t('Submit'),
   );
-  if ($pid) {
+  if ($machine_name) {
     $form['buttons']['delete'] = array(
       '#type' => 'submit',
       '#value' => t('Delete'),
+      '#attributes' => array('class' => array('button-danger')),
     );
   }
 
@@ -181,11 +206,11 @@ function custom_pagers_form($form, &$form_state, $pid = NULL) {
  */
 function custom_pagers_form_submit(&$form, &$form_state) {
   if ($form_state['values']['op'] == t('Delete')) {
-    _custom_pagers_delete_pager($form_state['values']['pid']);
+    _custom_pagers_delete_pager($form_state['values']['machine_name']);
   }
   else {
     $pager = (object) $form_state['values'];
-    $pager->node_type = implode(',', $pager->node_type);
+    $pager->node_types = implode(',', $pager->node_types ?? []);
     _custom_pagers_save_pager($pager);
   }
   $form_state['redirect'] = 'admin/structure/custom_pagers';

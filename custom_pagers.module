@@ -18,6 +18,19 @@ function custom_pagers_autoload_info() {
 }
 
 /**
+ * Implements hook_config_info().
+ */
+function custom_pagers_config_info() {
+  return array(
+    'custom_pagers.pager' => array(
+      'name_key' => t('machine_name'),
+      'label_key' => t('title'),
+      'group' => t('Custom pagers'),
+    ),
+  );
+}
+
+/**
  * Implements hook_menu().
  */
 function custom_pagers_menu() {
@@ -102,7 +115,7 @@ function custom_pagers_node_view($node, $view_mode = 'full') {
         if ($nav_array['current_index'] != -1) {
           switch ($pager->position) {
             case 'top':
-              $node->content['custom_pager_top'][$pager->pid] = array(
+              $node->content['custom_pager_top'][$pager->machine_name] = array(
                 '#markup' => theme('custom_pager', array(
                   'nav_array' => $nav_array,
                   'node' => $node,
@@ -112,7 +125,7 @@ function custom_pagers_node_view($node, $view_mode = 'full') {
               );
               break;
             case 'bottom':
-              $node->content['custom_pager_bottom'][$pager->pid] = array(
+              $node->content['custom_pager_bottom'][$pager->machine_name] = array(
                 '#markup' => theme('custom_pager', array(
                   'nav_array' => $nav_array,
                   'node' => $node,
@@ -122,7 +135,7 @@ function custom_pagers_node_view($node, $view_mode = 'full') {
               );
               break;
             case 'both':
-              $node->content['custom_pager_top'][$pager->pid] = array(
+              $node->content['custom_pager_top'][$pager->machine_name] = array(
                 '#markup' => theme('custom_pager', array(
                   'nav_array' => $nav_array,
                   'node' => $node,
@@ -130,7 +143,7 @@ function custom_pagers_node_view($node, $view_mode = 'full') {
                   'position' => 'top')
                 ),
               );
-              $node->content['custom_pager_bottom'][$pager->pid] = array(
+              $node->content['custom_pager_bottom'][$pager->machine_name] = array(
                 '#markup' => theme('custom_pager', array(
                   'nav_array' => $nav_array,
                   'node' => $node,
@@ -160,8 +173,7 @@ function custom_pagers_block_info() {
   $pagers = _custom_pagers_load_all_pagers();
   foreach ($pagers as $pager) {
     if ($pager->position == 'block') {
-      $blocks[$pager->pid]['info'] = $pager->title . ' ' . t('(custom pager)');
-      // $blocks[$pager->pid]['required contexts'] = array('node');
+      $blocks[$pager->machine_name]['info'] = $pager->title . ' ' . t('(custom pager)');
     }
   }
   return $blocks;
@@ -196,20 +208,28 @@ function custom_pagers_block_view($delta = '') {
 /**
  * Loads a single pager by its ID.
  *
- * @param int $pid
- *   The pager ID.
+ * @param string $machine_name
+ *   The pager machine name.
  *
- * @return object|null
- *   The pager object, or NULL if not found.
+ * @return object|false
+ *   The pager object, or FALSE if not found.
  */
-function _custom_pagers_load_pager($pid) {
-  $sql = 'SELECT * FROM {custom_pager} WHERE pid = %d';
-  $result = db_query('SELECT * FROM {custom_pager} WHERE pid = :pid', array(':pid' => $pid));
-  if (!$result) {
-    return NULL;
+function _custom_pagers_load_pager($machine_name) {
+  $config = config('custom_pagers.pager.' . $machine_name);
+  if (!$config->isNew()) {
+    $pager = (object) array(
+      'machine_name' => $machine_name,
+      'title' => $config->get('title'),
+      'view' => $config->get('view'),
+      'view_display' => $config->get('view_display'),
+      'args' => $config->get('args'),
+      'position' => $config->get('position'),
+      'node_types' => $config->get('node_types'),
+      'reverse_list' => $config->get('reverse_list'),
+    );
+    return $pager;
   }
-  $pager = $result->fetchObject();
-  return $pager;
+  return FALSE;
 }
 
 /**
@@ -225,16 +245,18 @@ function _custom_pagers_load_pager($pid) {
 function _custom_pagers_load_all_pagers($refresh = FALSE) {
   static $pagers;
   if ($refresh || !isset($pagers)) {
-    $sql = 'SELECT * FROM {custom_pager}';
-    $result = db_query($sql);
+    $config_names = config_get_names_with_prefix('custom_pagers.pager.');
+    foreach ($config_names as $config_name) {
+      $type = str_replace('custom_pagers.pager.', '', $config_name);
+      $pagers[$type] = (object) config_get($config_name);
+    }
 
-    if (!$result) {
+    if (empty($pagers)) {
       return array();
     }
-    $pagers = array();
-    foreach ($result as $pager) {
-      $pager->node_type = explode(',', $pager->node_type);
-      $pagers[$pager->pid] = $pager;
+    foreach ($pagers as $pager) {
+      $pager->node_types = explode(',', $pager->node_types);
+      $pagers[$pager->machine_name] = $pager;
     }
   }
   return $pagers;
@@ -244,27 +266,31 @@ function _custom_pagers_load_all_pagers($refresh = FALSE) {
  * Saves a pager to the database.
  *
  * @param object $pager
- *   The pager object to save. If it has a 'pid', it will be updated; otherwise,
- *   a new record will be created.
+ *   The pager object to save. If it has a 'machine_name', it will be updated;
+ *   otherwise, a new record will be created.
  */
 function _custom_pagers_save_pager($pager = NULL) {
-  if (isset($pager->pid)) {
-    backdrop_write_record('custom_pager', $pager, array('pid'));
-  }
-  else {
-    backdrop_write_record('custom_pager', $pager);
-  }
+  $config = config('custom_pagers.pager.' . $pager->machine_name);
+  $config->set('title', (string) $pager->title);
+  $config->set('machine_name', (string) $pager->machine_name);
+  $config->set('view', (string) $pager->view);
+  $config->set('view_display', (string) $pager->view_display);
+  $config->set('args', $pager->args);
+  $config->set('position', (string) $pager->position);
+  $config->set('node_types', $pager->node_types);
+  $config->set('reverse_list', (bool) $pager->reverse_list);
+  $config->save();
   cache_clear_all('custom_pagers_', 'cache', TRUE);
 }
 
 /**
  * Deletes a pager from the database.
  *
- * @param int $pid
- *   The pager ID to delete.
+ * @param string $machine_name
+ *   The pager machine name to delete.
  */
-function _custom_pagers_delete_pager($pid) {
-  db_delete('custom_pager')->condition('pid', $pid)->execute();
+function _custom_pagers_delete_pager($machine_name) {
+  config('custom_pagers.pager.' . $machine_name)->delete();
   cache_clear_all('custom_pagers_', 'cache', TRUE);
 }
 
@@ -281,8 +307,8 @@ function _custom_pagers_delete_pager($pid) {
  */
 function _custom_pagers_visibility($pager, $node) {
   $visible = FALSE;
-  if (!empty($pager->node_type)) {
-    $visible = in_array($node->type, $pager->node_type);
+  if (!empty($pager->node_types)) {
+    $visible = in_array($node->type, $pager->node_types);
   }
   return $visible;
 }
@@ -391,7 +417,6 @@ function custom_pagers_get_list_from_view($pager, $node) {
     $view->set_display($display);
     $view->display_handler->set_option('filters', $filters);
     $view->display_handler->set_option('style_plugin', 'custom_pagers_php_array');
-    $view->_build('filter');
 
     // Get arguments for the view.
     if (!empty($pager->args)) {
@@ -441,8 +466,8 @@ function template_preprocess_custom_pager(&$vars) {
   $vars['theme_hook_suggestions'][] = 'custom_pager__' . $vars['position'];
   $vars['theme_hook_suggestions'][] = 'custom_pager__' . $node->type;
   $vars['theme_hook_suggestions'][] = 'custom_pager__' . $node->type . '__' . $vars['position'];
-  $vars['theme_hook_suggestions'][] = 'custom_pager__' . $pager->pid;
-  $vars['theme_hook_suggestions'][] = 'custom_pager__' . $pager->pid . '__' . $vars['position'];
+  $vars['theme_hook_suggestions'][] = 'custom_pager__' . $pager->machine_name;
+  $vars['theme_hook_suggestions'][] = 'custom_pager__' . $pager->machine_name . '__' . $vars['position'];
 }
 
 /**

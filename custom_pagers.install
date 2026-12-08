@@ -5,91 +5,23 @@
  */
 
 /**
- * Implements hook_schema().
- */
-function custom_pagers_schema() {
-  $schema['custom_pager'] = array(
-    'description' => 'Stores data for previous/next pagers to be added to nodes.',
-    'fields' => array(
-      'pid' => array(
-        'type' => 'serial',
-        'unsigned' => TRUE,
-        'not null' => TRUE,
-        'description' => 'Unique identifier for the {custom_pager}.',
-      ),
-      'title' => array(
-        'type' => 'varchar',
-        'length' => 255,
-        'not null' => TRUE,
-        'default' => '',
-        'description' => 'The visible title of the {custom_pager}.',
-      ),
-      'view' => array(
-        'type' => 'varchar',
-        'length' => 255,
-        'not null' => TRUE,
-        'default' => '',
-        'description' => 'The name of the view used for this {custom_pager}.',
-      ),
-      'view_display' => array(
-        'type' => 'varchar',
-        'length' => 255,
-        'not null' => TRUE,
-        'default' => '',
-        'description' => 'The display of the view used for this {custom_pager}.',
-      ),
-      'args' => array(
-        'type' => 'varchar',
-        'length' => 255,
-        'not null' => TRUE,
-        'default' => '',
-        'description' => "A serialized array of arguments for the {custom_pager}'s view.",
-      ),
-      'position' => array(
-        'type' => 'varchar',
-        'length' => 16,
-        'not null' => TRUE,
-        'default' => '',
-        'description' => 'The position where this {custom_pager} should be displayed.',
-      ),
-      'node_type' => array(
-        'type' => 'varchar',
-        'length' => 255,
-        'not null' => TRUE,
-        'default' => '',
-        'description' => 'A specific node type this {custom_pager} should be displayed with.',
-      ),
-      'reverse_list' => array(
-        'type' => 'int',
-        'not null' => TRUE,
-        'default' => 0,
-        'size' => 'tiny',
-        'description' => 'A boolean flag indicating that this {custom_pager} should be displayed in reverse order.',
-      ),
-    ),
-    'primary key' => array('pid'),
-  );
-  return $schema;
-}
-
-/**
- * Remove PHP-related field from the database table. PHP through the UI is no
- * longer supported.
+ * Convert database information to configuration and remove the old table.
  */
 function custom_pagers_update_1000() {
-  if (db_field_exists('custom_pager', 'visibility_php')) {
-    db_drop_field('custom_pager', 'visibility_php');
-  }
-  if (db_field_exists('custom_pager', 'list_php')) {
-    db_drop_field('custom_pager', 'list_php');
-  }
-  if (!db_field_exists('custom_pager', 'view_display')) {
-    db_add_field('custom_pager', 'view_display', array(
-      'type' => 'varchar',
-      'length' => 255,
-      'not null' => TRUE,
-      'default' => '',
-      'description' => 'The display of the view used for this {custom_pager}.',
-    ));
+  if (db_table_exists('custom_pager')) {
+    $result = db_query('SELECT * FROM {custom_pager}');
+    foreach ($result as $row) {
+      $config = config('custom_pagers.pager.' . $row->pid);
+      $config->set('title', (string) $row->title);
+      $config->set('machine_name', (string) $row->pid);
+      $config->set('view', (string) $row->view);
+      $config->set('view_display', (string) ($row->view_display ?? ''));
+      $config->set('args', $row->args);
+      $config->set('position', (string) $row->position);
+      $config->set('node_types', explode(',', $row->node_types));
+      $config->set('reverse_list', (bool) $row->reverse_list);
+      $config->save();
+    }
+    db_drop_table('custom_pager');
   }
 }
