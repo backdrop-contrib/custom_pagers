@@ -412,11 +412,13 @@ function custom_pagers_get_list_from_view($pager, $node) {
     $filters = array();
     if (!empty($pager->view_display) && !empty($view->display[$pager->view_display]->display_options['filters'])) {
       $filters = $view->display[$pager->view_display]->display_options['filters'];
+      $sorts = $view->display[$pager->view_display]->display_options['sorts'] ?? array();
     }
     $display = $view->add_display('custom_pagers_simple');
     $view->set_display($display);
     $view->display_handler->set_option('filters', $filters);
     $view->display_handler->set_option('style_plugin', 'custom_pagers_php_array');
+    $view->display_handler->set_option('sorts', $sorts);
 
     // Get arguments for the view.
     if (!empty($pager->args)) {
