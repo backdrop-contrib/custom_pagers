@@ -12,14 +12,14 @@ function custom_pagers_update_1000() {
     $result = db_query('SELECT * FROM {custom_pager}');
     foreach ($result as $row) {
       $config = config('custom_pagers.pager.' . $row->pid);
-      $config->set('title', (string) $row->title);
-      $config->set('machine_name', (string) $row->pid);
-      $config->set('view', (string) $row->view);
+      $config->set('title', (string) ($row->title ?? ''));
+      $config->set('machine_name', (string) ($row->pid ?? ''));
+      $config->set('view', (string) ($row->view ?? ''));
       $config->set('view_display', (string) ($row->view_display ?? ''));
-      $config->set('args', $row->args);
-      $config->set('position', (string) $row->position);
-      $config->set('node_types', explode(',', $row->node_types));
-      $config->set('reverse_list', (bool) $row->reverse_list);
+      $config->set('args', ($row->args ?? ''));
+      $config->set('position', (string) ($row->position ?? ''));
+      $config->set('node_types', explode(',', ($row->node_type ?? '')));
+      $config->set('reverse_list', (bool) ($row->reverse_list ?? 0));
       $config->save();
     }
     db_drop_table('custom_pager');
